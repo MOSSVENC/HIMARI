@@ -33,6 +33,29 @@ switch 条目总数      222
 - `0xc0`：Lid 行为（AC/DC 各自的 Do nothing / Modern Standby）
 - `0x2c` / `0x2d` / `0x39` / `0x83`：分支体调用含 `Sleep` 字样的方法，需进一步区分
 
+## 2026-11-29 新证据：`clevofnkey^NNN` 是 URL 协议动作码
+
+原以为这些是注册表设置值，实测不是：
+
+```text
+HKCU\Software\Classes\clevofnkey            → URL:clevofnkey
+AppxManifest.xml  <uap:Protocol Name="clevofnkey">
+   Application Executable="FnKey\FnKey.exe" EntryPoint="Windows.FullTrustApplication"
+```
+
+所以分支里的 `clevofnkey^201 / 209 / 20A / 20c / 20d` 是**通过 URL 协议让 FnKey.exe 执行动作码 NNN**，
+不是写设置。据此：
+
+| 分支 | 动作码 | 推测 |
+|---|---|---|
+| 0x20 / 0x21 / 0x81 / 0x82 / 0x8a / 0x9e / 0x9f | 201 | 键盘背光相关（与我们已实现的 Backlight 一致） |
+| 0x39 | 209 | 待定 |
+| 0x3f | 20A | 背光切换（已实现） |
+| **0x83** | **20c** + 另起 `fnkey -kb` | **FlexiKey 相关的最强候选**：既启动 `fnkey -kb` 又激活 20c |
+| 0xfd | 20d | 触摸板（已按 Toggle 处理） |
+
+动作码表本身在 FnKey.exe 内部，是下一步要定位的目标。这条修正了此前"clevofnkey 是设置值"的误判。
+
 ## 结论
 
 **没有全反编译完**：86 个有效分支里还有 47 个没定性。之前的"宽标识符 34/35"指的是我们自己的解码表覆盖，不等于原厂分支全覆盖。要继续做的是逐分支定性这 47 个。
