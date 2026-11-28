@@ -168,13 +168,15 @@ mod windows_uninstall {
             return Err("elevated uninstaller returned no process handle".to_owned());
         }
         // SAFETY: ShellExecuteExW returned a valid, uniquely owned process handle.
-        let process = unsafe { OwnedHandle::from_raw_handle(handle) };
         let mut exit_code = 1_u32;
-        // SAFETY: the owner keeps the process handle live and exit_code is writable
-        // local storage. Both calls borrow the same handle without closing it.
-        let (wait_result, queried) = unsafe {
+        // SAFETY: the handle came from ShellExecuteExW with SEE_MASK_NOCLOSEPROCESS,
+        // the owner keeps it live for the whole block, exit_code is writable local
+        // storage, and both calls borrow the handle without closing it.
+        let (process, wait_result, queried) = unsafe {
+            let process = OwnedHandle::from_raw_handle(handle);
             let waited = WaitForSingleObject(process.as_raw_handle(), INFINITE);
             (
+                process,
                 waited,
                 GetExitCodeProcess(process.as_raw_handle(), &mut exit_code),
             )
