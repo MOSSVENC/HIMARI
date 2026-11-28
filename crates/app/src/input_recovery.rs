@@ -7,33 +7,21 @@
 //! the vendor stack rewrites the filter flags later in the boot sequence.
 //!
 //! The filter device is machine-wide and shared with the vendor stack, and it
-//! exposes no read-back: every correction is a blind write. A correction is
-//! therefore also a possible source of drift for the vendor's own state
-//! machine, so the guard writes eagerly only while the boot sequence can still
-//! rewrite the flags and backs off afterwards.
+//! exposes no read-back, so a correction is a blind write that cannot be
+//! verified. Repeating that write on a timer therefore cannot detect or repair
+//! drift - it only adds load on a device the firmware also owns. The guard now
+//! writes once when it starts and once more only when the vendor console exits
+//! and ownership returns; in between it only watches for that transition.
 
 use std::time::Duration;
 #[cfg(windows)]
 use std::time::Instant;
 
-/// Cadence while the boot sequence can still rewrite the filter flags.
-const BOOT_RECONCILE_INTERVAL: Duration = Duration::from_secs(5);
-
-/// Steady-state cadence. Twelve times fewer shared-device writes per minute.
-const STEADY_RECONCILE_INTERVAL: Duration = Duration::from_secs(60);
-
-/// How long after guard start the boot cadence stays in effect.
-const BOOT_WATCH_WINDOW: Duration = Duration::from_secs(180);
-
-/// Reconcile cadence for a guard that has been running for `elapsed`.
-#[cfg_attr(not(windows), allow(dead_code))]
-fn reconcile_interval(elapsed: Duration) -> Duration {
-    if elapsed < BOOT_WATCH_WINDOW {
-        BOOT_RECONCILE_INTERVAL
-    } else {
-        STEADY_RECONCILE_INTERVAL
-    }
-}
+/// How often the guard looks for the vendor console starting or stopping.
+///
+/// This is a process-list scan, not a device write: the device itself is written
+/// once per ownership change.
+const OWNERSHIP_POLL: Duration = Duration::from_secs(30);
 
 /// Start the process-lifetime filter guard once.
 pub(crate) fn start_filter_guard() {
@@ -56,48 +44,43 @@ pub(crate) fn start_filter_guard() {
 
 #[cfg(windows)]
 fn guard_loop() {
-    let started = Instant::now();
     let mut last_error: Option<String> = None;
     let mut applied = false;
     let mut yielded = false;
-    let mut boot_window_open = true;
     loop {
-        let elapsed = started.elapsed();
-        let interval = reconcile_interval(elapsed);
-        if elapsed >= BOOT_WATCH_WINDOW && boot_window_open {
-            boot_window_open = false;
-            log_guard("input filter guard settled to the steady-state cadence");
-        }
-        if original_control_center_running() {
+        // A blind write on a timer cannot detect drift, because the device has no
+        // read-back. Apply once, then apply again only when ownership changes.
+        let vendor_console = original_control_center_running();
+        if vendor_console {
             if !yielded {
                 log_guard("original Control Center is running; input filter ownership yielded");
             }
             yielded = true;
             applied = false;
             last_error = None;
-            std::thread::sleep(interval);
+            std::thread::sleep(OWNERSHIP_POLL);
             continue;
         }
         if yielded {
-            log_guard("original Control Center exited; input filter guard resumed");
+            log_guard("original Control Center exited; input filter ownership resumed");
             yielded = false;
         }
-        match reconcile_once() {
-            Ok(()) => {
-                if !applied || last_error.is_some() {
+        if !applied {
+            match reconcile_once() {
+                Ok(()) => {
                     log_guard("keyboard interception disabled; USB keyboard bypass active");
+                    applied = true;
+                    last_error = None;
                 }
-                applied = true;
-                last_error = None;
-            }
-            Err(error) => {
-                if last_error.as_deref() != Some(error.as_str()) {
-                    log_guard(&error);
+                Err(error) => {
+                    if last_error.as_deref() != Some(error.as_str()) {
+                        log_guard(&error);
+                    }
+                    last_error = Some(error);
                 }
-                last_error = Some(error);
             }
         }
-        std::thread::sleep(interval);
+        std::thread::sleep(OWNERSHIP_POLL);
     }
 }
 
@@ -156,21 +139,25 @@ fn reconcile_once() -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// The filter device has no read-back, so a periodic blind write cannot
+    /// repair drift - it only adds load on a device the firmware also owns. The
+    /// guard therefore writes once per ownership change and only polls the
+    /// process list in between.
     #[test]
-    fn reconcile_cadence_is_eager_during_boot_then_backs_off() {
-        assert_eq!(reconcile_interval(Duration::ZERO), BOOT_RECONCILE_INTERVAL);
+    fn guard_writes_on_ownership_change_not_on_a_timer() {
+        assert_eq!(OWNERSHIP_POLL, Duration::from_secs(30));
+        let source = include_str!("input_recovery.rs");
+        let start = source.find("fn guard_loop()").expect("guard loop present");
+        let end = source.find("fn original_control_center_running").expect("helper present");
+        let loop_body = &source[start..end];
         assert_eq!(
-            reconcile_interval(BOOT_WATCH_WINDOW - Duration::from_millis(1)),
-            BOOT_RECONCILE_INTERVAL
+            loop_body.matches("reconcile_once()").count(),
+            1,
+            "the guard loop must reach the device through a single guarded call"
         );
-        assert_eq!(
-            reconcile_interval(BOOT_WATCH_WINDOW),
-            STEADY_RECONCILE_INTERVAL
+        assert!(
+            loop_body.contains("if !applied"),
+            "the write must be gated on a state transition"
         );
-        assert_eq!(
-            reconcile_interval(BOOT_WATCH_WINDOW + Duration::from_secs(3_600)),
-            STEADY_RECONCILE_INTERVAL
-        );
-        assert!(STEADY_RECONCILE_INTERVAL.as_secs() >= 12 * BOOT_RECONCILE_INTERVAL.as_secs());
     }
 }
