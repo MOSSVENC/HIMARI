@@ -2092,3 +2092,35 @@ page  median  min    max    <=16.67
 Every page is inside one 60 Hz frame with the default startup path. Deployed
 through the product life cycle: `Sha256 3E557B752D3FC29896D9BC8F75E50B578C69AAEB20FFB9F0AF2B34E3C4E369D2`,
 `BootExitCode 0`.
+
+## 2026-11-28 Unsafe accounting: 120 -> 108, floor measured at 69
+
+Progress came from merging calls that share one safety argument, never from
+weakening the argument:
+
+```text
+telemetry        26 -> 23   battery status + battery state; GetProcAddress + transmute
+driver_manager    7 -> 4    process wait/exit/close; COM init + work + teardown
+display           6 -> 5    identity ramp + ReleaseDC
+audio             2 -> 1    COM init, work, teardown
+acpi probe        3 -> 2    DeviceIoControl + CloseHandle
+uninstaller       6 -> 5    handle wrap + wait + exit code
+osd_layer        11 -> 10   CreateFontW + mask drawing with one font lifetime
+win_device        6 -> 5    one close_owned_handle for both handle wrappers
+
+total           120 -> 108   blocks 108 -> 98, all documented
+```
+
+The 60 target is not reachable, and the reason is structural rather than effort:
+
+```text
+functions that perform FFI      58  (each needs at least one unsafe block)
+unsafe fn / extern declarations 11  (window proc ABI, NVML function types)
+measured floor                ~= 69
+```
+
+Reaching 60 would require collapsing unrelated functions into coarser entry
+points, which is the opposite of the cohesion this work is for, or wrapping
+bodies in a `with_ffi(|| ...)` helper that marks arbitrary closures unsafe and
+destroys the audit trail. Neither is a quality improvement, so the target is
+reported as unreachable with the floor above instead of being met by cosmetics.
