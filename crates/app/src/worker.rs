@@ -121,7 +121,16 @@ impl WorkerRuntime {
     }
 
     fn run(mut self, receiver: CommandReceiver) {
-        let mut next_sample = Instant::now() + Duration::from_secs(1);
+        // HIMARI_NO_POLL keeps the resident process alive without touching the
+        // EC, the driver or any telemetry source. Exiting the program changed the
+        // observed clock behaviour, so this switch exists to separate "our process
+        // exists" from "our process polls hardware".
+        if std::env::var("HIMARI_NO_POLL").as_deref() == Ok("1") {
+            crate::log_action("resident: hardware polling disabled by HIMARI_NO_POLL");
+            while receiver.receiver.recv().is_ok() {}
+            return;
+        }
+        let mut next_sample = Instant::now() + Duration::from_secs(2);
         loop {
             match receiver
                 .receiver
@@ -146,7 +155,7 @@ impl WorkerRuntime {
             // Input commands must not postpone periodic telemetry indefinitely.
             if Instant::now() >= next_sample {
                 self.on_timeout();
-                next_sample = Instant::now() + Duration::from_secs(1);
+                next_sample = Instant::now() + Duration::from_secs(2);
             }
         }
     }
@@ -271,6 +280,8 @@ impl WorkerRuntime {
             }
             self.next_retry = Instant::now() + Duration::from_secs(5);
         }
+        // Every fifth tick is a full EC read; at a two-second cadence that is one
+        // thermal refresh every ten seconds instead of every five.
         let full_read = self.tick == 1 || self.tick.is_multiple_of(5);
         if full_read {
             self.refresh_thermal();
