@@ -67,10 +67,11 @@ fn main() -> std::process::ExitCode {
 
     let mut response = [0_u8; RESPONSE_LEN];
     let mut returned = 0_u32;
-    // SAFETY: `handle` is a valid device handle in this scope. Both fixed-size
-    // buffers are alive and the supplied lengths match their allocation sizes.
+    // SAFETY: `handle` is a valid device handle opened above, both fixed-size
+    // buffers are alive with matching lengths, and the handle is closed exactly
+    // once at the end of this block.
     let ok = unsafe {
-        DeviceIoControl(
+        let ok = DeviceIoControl(
             handle,
             IOCTL_ACPI_READ,
             request.as_ptr().cast(),
@@ -79,10 +80,10 @@ fn main() -> std::process::ExitCode {
             RESPONSE_LEN as u32,
             &mut returned,
             std::ptr::null_mut(),
-        )
+        );
+        CloseHandle(handle);
+        ok
     };
-    // SAFETY: `handle` was successfully opened above and is closed once here.
-    unsafe { CloseHandle(handle) };
     if ok == 0 {
         eprintln!(
             "DeviceIoControl failed: {}",

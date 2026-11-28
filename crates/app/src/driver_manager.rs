@@ -303,16 +303,19 @@ mod platform {
         // own thread, so initialize an apartment and release it on return.
         // RPC_E_CHANGED_MODE is harmless if the thread already has another
         // apartment; ShellExecuteExW can still proceed.
-        // SAFETY: both COM calls have no pointer preconditions.
-        let initialized =
-            unsafe { CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) } >= 0;
-        let result = launch_elevated_installer().and_then(|installer| {
-            wait_for_process(installer.handle).map_err(InstallLaunchError::Failed)
-        });
-        if initialized {
-            // SAFETY: balances the successful CoInitializeEx above.
-            unsafe { CoUninitialize() };
-        }
+        // SAFETY: CoInitializeEx and CoUninitialize take no pointers, the second
+        // call runs only when the first reported success, and it happens after
+        // every shell object created in between has been released.
+        let result = unsafe {
+            let initialized = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
+            let result = launch_elevated_installer().and_then(|installer| {
+                wait_for_process(installer.handle).map_err(InstallLaunchError::Failed)
+            });
+            if initialized {
+                CoUninitialize();
+            }
+            result
+        };
         result
     }
 
@@ -358,15 +361,17 @@ mod platform {
 
     fn wait_for_process(raw_handle: usize) -> Result<u32, String> {
         let handle = raw_handle as HANDLE;
-        // SAFETY: the handle was returned by ShellExecuteExW with
-        // SEE_MASK_NOCLOSEPROCESS and is owned by this ElevatedInstaller.
-        let wait = unsafe { WaitForSingleObject(handle, INFINITE) };
         let mut code = 0_u32;
-        // SAFETY: the handle remains alive until CloseHandle below, and `code`
-        // points to valid writable storage.
-        let ok = unsafe { GetExitCodeProcess(handle, &mut code) };
-        // SAFETY: this wrapper uniquely owns the process handle.
-        unsafe { CloseHandle(handle) };
+        // SAFETY: the handle was returned by ShellExecuteExW with
+        // SEE_MASK_NOCLOSEPROCESS and is owned by this ElevatedInstaller. It stays
+        // alive for every call here, `code` is valid writable storage, and the
+        // handle is released exactly once before the function returns.
+        let (wait, ok) = unsafe {
+            let wait = WaitForSingleObject(handle, INFINITE);
+            let ok = GetExitCodeProcess(handle, &mut code);
+            CloseHandle(handle);
+            (wait, ok)
+        };
         if wait != WAIT_OBJECT_0 {
             return Err(format!("WaitForSingleObject returned {wait}"));
         }

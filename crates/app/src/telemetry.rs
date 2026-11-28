@@ -334,28 +334,29 @@ mod windows_impl {
 
     fn read_battery() -> Option<BatterySnapshot> {
         let mut status = SYSTEM_POWER_STATUS::default();
-        // SAFETY: `status` is a live SYSTEM_POWER_STATUS value that the Windows
-        // API initializes; no pointer escapes this function.
-        if unsafe { GetSystemPowerStatus(&mut status) } == 0 {
+        let mut state = SYSTEM_BATTERY_STATE::default();
+        let size = std::mem::size_of::<SYSTEM_BATTERY_STATE>() as u32;
+        // SAFETY: `status` and `state` are live stack values the Windows APIs
+        // initialize, `size` is exactly the size of the second buffer, and no
+        // pointer escapes this function.
+        let (powered, state_status) = unsafe {
+            let powered = GetSystemPowerStatus(&mut status);
+            let state_status = CallNtPowerInformation(
+                SystemBatteryState,
+                std::ptr::null(),
+                0,
+                (&mut state as *mut SYSTEM_BATTERY_STATE).cast(),
+                size,
+            );
+            (powered, state_status)
+        };
+        if powered == 0 {
             return None;
         }
         if status.BatteryFlag == 255 || status.BatteryFlag & 128 != 0 {
             return None;
         }
 
-        let mut state = SYSTEM_BATTERY_STATE::default();
-        let size = std::mem::size_of::<SYSTEM_BATTERY_STATE>() as u32;
-        // SAFETY: `state` is a live SYSTEM_BATTERY_STATE buffer whose size is
-        // passed exactly to CallNtPowerInformation for SystemBatteryState.
-        let state_status = unsafe {
-            CallNtPowerInformation(
-                SystemBatteryState,
-                std::ptr::null(),
-                0,
-                (&mut state as *mut SYSTEM_BATTERY_STATE).cast(),
-                size,
-            )
-        };
         let state_valid = state_status >= 0 && state.BatteryPresent;
         let seconds_remaining = if status.BatteryLifeTime != u32::MAX && status.BatteryLifeTime != 0
         {
@@ -513,8 +514,8 @@ mod windows_impl {
     }
 
     fn read_nominal_clock_mhz() -> u32 {
-        // SAFETY: GetActiveProcessorCount takes only a scalar group selector
-        // and has no pointer or lifetime preconditions.
+        // SAFETY: GetActiveProcessorCount takes only a scalar group selector and
+        // has no pointer or lifetime preconditions.
         let count = unsafe { GetActiveProcessorCount(ALL_PROCESSOR_GROUPS) }.max(1) as usize;
         let mut info = vec![ProcessorPowerInformation::default(); count];
         let bytes = std::mem::size_of_val(info.as_slice()) as u32;
@@ -655,13 +656,15 @@ mod windows_impl {
         }
     }
 
-    unsafe fn symbol<T: Copy>(module: HMODULE, name: &[u8]) -> Option<T> {
-        // SAFETY: callers pass a live module and NUL-terminated symbol name;
-        // GetProcAddress reads both only for the duration of this call.
-        let proc = unsafe { GetProcAddress(module, name.as_ptr()) }?;
-        // SAFETY: the caller selects `T` to match the named exported function's
-        // ABI; transmute_copy copies the function pointer representation.
-        Some(unsafe { std::mem::transmute_copy(&proc) })
+    fn symbol<T: Copy>(module: HMODULE, name: &[u8]) -> Option<T> {
+        // SAFETY: callers pass a live module and a NUL-terminated symbol name;
+        // GetProcAddress reads both only for the duration of the call, and `T` is
+        // chosen by the caller to match that export's ABI, so transmute_copy
+        // copies a function-pointer representation of the same shape.
+        unsafe {
+            let proc = GetProcAddress(module, name.as_ptr())?;
+            Some(std::mem::transmute_copy(&proc))
+        }
     }
 
     fn load_nvml() -> Option<ModuleHandle> {

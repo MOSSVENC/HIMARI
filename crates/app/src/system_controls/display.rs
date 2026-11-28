@@ -133,11 +133,15 @@ pub fn gamma_ramp_supported() -> bool {
             ramp.green[index] = linear;
             ramp.blue[index] = linear;
         }
-        // SAFETY: `dc` is a live screen DC and `ramp` is the repr(C) 3×256 u16
-        // layout SetDeviceGammaRamp expects; the identity ramp writes nothing.
-        let written = unsafe { SetDeviceGammaRamp(dc, (&ramp as *const GammaRamp).cast()) };
-        // SAFETY: releasing a DC acquired above with the same null HWND.
-        unsafe { ReleaseDC(std::ptr::null_mut(), dc) };
+        // SAFETY: `dc` is a live screen DC acquired above with the same null HWND
+        // and `ramp` is the repr(C) 3×256 u16 layout SetDeviceGammaRamp expects;
+        // the identity ramp changes nothing and the DC is released exactly once
+        // before this closure returns.
+        let written = unsafe {
+            let written = SetDeviceGammaRamp(dc, (&ramp as *const GammaRamp).cast());
+            ReleaseDC(std::ptr::null_mut(), dc);
+            written
+        };
         written != 0
     })
 }

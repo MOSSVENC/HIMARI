@@ -22,9 +22,9 @@ fn with_default_endpoint(action: AudioAction) -> Result<AudioState, String> {
     };
 
     // SAFETY: COM is initialized on this thread before creating the
-    // multithreaded apartment objects. All COM interfaces are dropped before
-    // the matching CoUninitialize call below and never escape this closure.
-    let (initialized, result) = unsafe {
+    // multithreaded apartment objects, every interface is dropped before the
+    // matching CoUninitialize call, and no COM object escapes the block.
+    let result = unsafe {
         let initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         let result = (|| -> windows::core::Result<AudioState> {
             let enumerator: IMMDeviceEnumerator =
@@ -50,15 +50,12 @@ fn with_default_endpoint(action: AudioAction) -> Result<AudioState, String> {
                 }
             }
         })();
-        (initialized, result)
+        if initialized {
+            CoUninitialize();
+        }
+        result
     };
-    let result = result.map_err(|error| error.to_string());
-    if initialized {
-        // SAFETY: this thread initialized COM successfully in the block above;
-        // every created COM interface has been dropped by this point.
-        unsafe { CoUninitialize() };
-    }
-    result
+    result.map_err(|error| error.to_string())
 }
 
 #[cfg(windows)]
