@@ -67,10 +67,10 @@ pub(crate) fn execute(event: FnEvent) -> Result<Option<OsdView>, String> {
             toggle_combo_swap()?,
             Glyph::Keyboard,
         ))),
-        FnEvent::DisplaySwitch => Err(tr(
-            "Display switching is not implemented; use the Windows display settings",
-        )
-        .to_owned()),
+        FnEvent::DisplaySwitch => {
+            let topology = crate::system_controls::cycle_display()?;
+            Ok(Some(OsdView::new(title, topology.label(), Glyph::Screens)))
+        }
         FnEvent::AirplaneToggle => {
             let current = crate::system_controls::airplane_mode_enabled()?;
             crate::system_controls::set_airplane_mode(!current)?;
