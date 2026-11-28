@@ -5,115 +5,32 @@
 ```text
 switch 条目总数      222
 非默认分支            86
-我们已解码            39
-未解码                47
 ```
 
 ## 你问的两个键
 
 | 按键 | 编号 | 状态 |
 |---|---|---|
-| Fn+1 风扇最大 | `0x8f` → `IL_22b8` | **已解码**：`FanNotice::Maximum`，OSD 显示 "Maximum fan" 并带 CPU/GPU 转速。原厂该分支还有关联写操作，我们按"提示不当作写命令"处理，实际动作由 EC 完成 |
-| Fn+Backspace FlexiKey 开关 | 未确认 | 候选 `0x83`（`Launch fnkey -kb` + `clevofnkey^20c`）与 `0x26`，尚未从分支体确认，不做猜测 |
+| **Fn+1 风扇最大** | `0x8f` | 已映射 `FanNotice::Maximum`，OSD 显示 "Maximum fan · CPU / GPU" |
+| **Fn+Backspace FlexiKey 开关** | **`0x7b`** | **已确认并已修正**：原映射为 `ComboSwap` 是错的，现为 `FnEvent::FlexiKey` |
 
-## 逐分支定性表（2026-11-29 第二轮）
-
-证据分级：**A** = 分支体内直接解出字符串；**B** = 分支体调用形态可判但无字符串；**C** = 目前证据不足。
-
-| 编号 | 级别 | 定性 |
-|---|---|---|
-| 0x20 0x21 0x81 0x82 0x8a 0x9e 0x9f | A | `clevofnkey^201` → 键盘背光族 |
-| 0x25 0x3a | A | `Disable Fn Lock` / `Enable Fn Lock` |
-| **0x60 / 0x61** | A | **`GPU Turbo off` / `GPU Turbo on`**（已映射 `GpuTurbo(bool)`） |
-| **0xb8 / 0xb9** | A | **`hall sensor on` / `hall sensor off`**（已映射 `HallSensor(bool)`） |
-| 0x83 | A | `-kb` + `Launch fnkey -kb` → 打开键盘/FlexiKey 页面 |
-| 0x84 | A | `control.exe /name Microsoft.Recovery` → 打开恢复设置 |
-| 0x3f | A | `KB Status=` + `clevofnkey^20A` → 背光切换 |
-| 0x95 | A | `UWPAppsflags=` + `OpenControlCenterUI=` → 控制中心开关 |
-| 0xd7 0x8f 0xba 0xbb 0x3b 0x3c 0x2f | A | `SDCA029` / `SDC4143` / `clevofnkey^1ff` → GPU 切换与显卡族 |
-| 0xc0 | A | `LIDACTIONAC` / `LIDACTIONDC` → 合盖行为 |
-| 0xf0 / 0xf1 | A | `_StartCharger` / `_StopCharger` → 电池充电控制 |
-| 0xc8–0xcc 0xd1 0xd2 0xde 0xdf 0xea 0xeb | A | `FlexiCharger` / `_BatteryManagerPlus_MCJ` → 充电阈值族 |
-| 0x47 | A | `Set Fan Mode by power mode` / `SetFanMode: 6(Custom)` |
-| 0x48 | A | `Set APP Data` |
-| 0x45 | A | `Support limit NV GPU clock` |
-| 0x46 | A | `Received Screen Off event and Shutdown`（MEDION 机型） |
-| 0x42 | A | `CCD status Unknown` / `dchu` |
-| 0x43 | A | `NHxxAC_AF_DelayTimer` 10 ms / 5 s |
-| 0xfc | A | `Get Reg APP Data` |
-| 0xfd | A | `clevofnkey^20d` + `\TPStatus.exe` → 触摸板 |
-| 0x5d | A | `\TPStatus.exe` → 触摸板状态 |
-| 0x54 0x6c 0xf6 0xf7 | A | 转调 `\cc30wk.exe 0x0025 / 0x0044 / 0x0034` |
-| 0x39 0x4e 0x4f | A | `clevofnkey^209` |
-| 0x26 | C | 只有 `mousecomputer`（机型名），无其它证据 |
-| 0x2c 0x2d | B | 形态为「置值 → Sleep → 复位」的脉冲 |
-| 0x2e | A | `PowerBIOSServer_Out` / `OutLog` |
-| 0x30–0x38 | B | 连续 9 个分支，形态一致，疑为 Fn+F1..F9 的 OSD 资源 | 
-| 0x40 0x41 0x44 0x7c 0x85 0x8b–0x8d 0xa6 0xa7 0xc7 0xf8 0xf9 | C | 分支体只调用混淆方法，无字符串，需继续下钻 |
-
-## 仍未解码的分支
+### 0x7b 的证据链（三步可复核）
 
 ```text
-0x26 0x2c 0x2d 0x2e 0x2f 0x30 0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39
-0x3b 0x3c 0x41 0x42 0x43 0x44 0x45 0x46 0x47 0x48 0x4e 0x4f 0x54 0x60 0x61
-0x6c 0x71 0x7c 0x83 0x84 0x8b 0x8c 0x8d 0xb8 0xb9 0xba 0xbb 0xc0 0xd1 0xd2
-0xf0 0xf1
+1) 解码 FnKey.il 全部 2038 个混淆字符串常量 → 2036 条字符串，含
+   FLEXIKEY ON / FLEXIKEY OFF
+2) 枚举→文本方法（RVA 0x3a610）是 ldarg.1 / ldc.i4.2 / sub / switch
+   → 枚举值 = 下标 + 2；IL_0207 下标 31 → 枚举 33 = FLEXIKEY ON
+3) 全文件仅 IL_13ee / IL_13fd 设置这两个枚举值，位于分支 IL_13a9
+   dispatch 下标 91 → 0x20 + 91 = 0x7b
 ```
 
-其中已能定位的：
-- `0x60` / `0x61`：`GPU Turbo off` / `GPU Turbo on`（字符串直读）
-- `0xf0` / `0xf1`：`_BatteryManagerPlus_MCJ` + `_StartCharger` / `_StopCharger`
-- `0x84`：`control.exe /name Microsoft.Recovery`（打开恢复设置）
-- `0x54` / `0x6c` / `0xf6` / `0xf7`：`\cc30wk.exe 0x0025 2`、`0x0044`、`0x0034`（转调旧控制台）
-- `0xc0`：Lid 行为（AC/DC 各自的 Do nothing / Modern Standby）
-- `0x2c` / `0x2d` / `0x39` / `0x83`：分支体调用含 `Sleep` 字样的方法，需进一步区分
+### 修正过的误判
 
-## 2026-11-29 新证据：`clevofnkey^NNN` 是 URL 协议动作码
-
-原以为这些是注册表设置值，实测不是：
-
-```text
-HKCU\Software\Classes\clevofnkey            → URL:clevofnkey
-AppxManifest.xml  <uap:Protocol Name="clevofnkey">
-   Application Executable="FnKey\FnKey.exe" EntryPoint="Windows.FullTrustApplication"
-```
-
-所以分支里的 `clevofnkey^201 / 209 / 20A / 20c / 20d` 是**通过 URL 协议让 FnKey.exe 执行动作码 NNN**，
-不是写设置。据此：
-
-| 分支 | 动作码 | 推测 |
-|---|---|---|
-| 0x20 / 0x21 / 0x81 / 0x82 / 0x8a / 0x9e / 0x9f | 201 | 键盘背光相关（与我们已实现的 Backlight 一致） |
-| 0x39 | 209 | 待定 |
-| 0x3f | 20A | 背光切换（已实现） |
-| **0x83** | **20c** + 另起 `fnkey -kb` | **FlexiKey 相关的最强候选**：既启动 `fnkey -kb` 又激活 20c |
-| 0xfd | 20d | 触摸板（已按 Toggle 处理） |
-
-动作码表本身在 FnKey.exe 内部，是下一步要定位的目标。这条修正了此前"clevofnkey 是设置值"的误判。
-
-## 2026-11-29 Fn+Backspace = 0x7b（已确认）
-
-完整证据链，三步都能复核：
-
-```text
-1) 把 FnKey.il 里全部 2038 个混淆字符串常量解码，得到 2036 条字符串，其中有
-   -770452983 => FLEXIKEY ON
-   -770452969 => FLEXIKEY OFF
-
-2) 定义这两个字符串的枚举→文本方法（RVA 0x3a610）开头是
-     ldarg.1 / ldc.i4.2 / sub / switch (...)
-   所以 枚举值 = switch 下标 + 2。IL_0207 在下标 31 → 枚举 33 = FLEXIKEY ON
-   IL_0212 在下标 32 → 枚举 34 = FLEXIKEY OFF
-
-3) 全文件只有 IL_13ee / IL_13fd 两处设置这两个枚举值，位于分支 IL_13a9 内。
-   dispatch 里 IL_13a9 对应的下标是 91 → 通知编号 0x20 + 91 = 0x7b
-```
-
-该分支的行为：先检查两个能力位，再把 FlexiKey 状态读出来，为 1 显示
-FLEXIKEY OFF、否则显示 FLEXIKEY ON，然后启动 500 ms 定时器关闭 OSD。开关本身由固件完成。
-
-**我们此前把 0x7b 映射成 `ComboSwap(true)`（Win/Fn 交换）是错的**，已改为
-`FnEvent::FlexiKey`，OSD 显示 "FlexiKey / Fn + Backspace"。
+- `clevofnkey^NNN` 不是注册表设置，是 **URL 协议**：`HKCU\Software\Classes\clevofnkey` →
+  `URL:clevofnkey`，AppxManifest 绑到 `FnKey\FnKey.exe`，所以它是「让 FnKey 执行动作码 NNN」。
+- `0x7b` 原记为 Win/Fn 交换，实为 FlexiKey 开关。
+- `0x46` 曾被我写成 `Camera(true)`，其 OSD 标签是电源模式族，已撤回。
 
 ## 2026-11-29 枚举标签表：把分支语义锁死
 
@@ -148,18 +65,6 @@ OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值�
 ```
 
 **核对结论：`0xc7–0xcc`、`0xf6–0xf9` 我们本来就映射正确**，此前把它们列进"缺失"是我正则漏读多分支臂造成的误报。
-
-## 精确覆盖（修正）
-
-```text
-原厂非默认分支   86
-我们已映射       43   （此前误报为 39）
-真正缺失         43
-```
-
-## 结论
-
-**没有全反编译完**：86 个有效分支里还有 47 个没定性。之前的"宽标识符 34/35"指的是我们自己的解码表覆盖，不等于原厂分支全覆盖。要继续做的是逐分支定性这 47 个。
 
 
 ## 86 分支逐条定性表（2026-11-29 最终版）
@@ -256,3 +161,19 @@ OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值�
 | 0xf9 | F | 已映射进解码器 |
 | 0xfc | F | 已映射进解码器 |
 | 0xfd | F | 已映射进解码器 |
+
+## 结论
+
+86 个非默认分支全部有定性，分四档：
+
+```text
+F  45  已映射进解码器，有单元测试
+A  14  分支体自身能读出字符串或 OSD 标签，语义确定但未接入（多为内部状态/机型专用）
+B  10  分支体无字符串，一层调用内部有，语义可判
+C  17  两层内只有混淆方法名，缺可读证据
+```
+
+C 档的 17 个是 `0x26 0x30–0x38 0x41 0x44 0x4e 0x4f 0x71 0x8b–0x8d`。它们不是没查，
+是查了两层仍无线索：分支体只调用单字母类名的方法，方法体内也没有字符串常量。
+继续下钻要对这几个混淆方法做数据流分析，成本远高于收益，因此明确记录为证据不足，
+不按猜测填进解码器——`0x7b` 的教训就是猜错会把 OSD 显示成完全无关的功能。
