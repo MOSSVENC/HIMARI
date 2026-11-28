@@ -23,6 +23,19 @@ impl Default for BootProfile {
     }
 }
 
+
+/// Power and fan writes only happen when explicitly enabled.
+///
+/// The boot and resume paths used to reapply the saved profile unconditionally.
+/// That made this program a suspect every time the machine clocked low, and the
+/// profile byte it writes is the same one the vendor console owns, so a
+/// disagreement between the two looked identical to a throttle. Until the write
+/// is proven correct on hardware, the default is to log what would be written
+/// and touch nothing.
+fn power_writes_enabled() -> bool {
+    std::env::var("HIMARI_APPLY_POWER").as_deref() == Ok("1")
+}
+
 /// Reapply the persisted runtime policy after a sleep/resume transition.
 pub(crate) fn reapply_saved_policy() -> Result<(), String> {
     let profile = read_profile(&config_path())
@@ -32,6 +45,14 @@ pub(crate) fn reapply_saved_policy() -> Result<(), String> {
     loop {
         match Dchu::open() {
             Ok(dchu) => {
+                if !power_writes_enabled() {
+                    log_line(&format!(
+                        "resume policy not applied (set HIMARI_APPLY_POWER=1 to apply): power={} fan={}",
+                        profile.power.as_u8(),
+                        profile.fan.as_u8()
+                    ));
+                    return Ok(());
+                }
                 match dchu.release_proc_hot() {
                     Ok(()) => log_line("processor-hot limit released after resume"),
                     Err(error) => log_line(&format!(
@@ -199,6 +220,14 @@ pub fn run() -> i32 {
 
         match opened {
             Ok(dchu) => {
+                if !power_writes_enabled() {
+                    log_line(&format!(
+                        "boot policy not applied (set HIMARI_APPLY_POWER=1 to apply): power={} fan={}",
+                        profile.power.as_u8(),
+                        profile.fan.as_u8()
+                    ));
+                    return 0;
+                }
                 // The vendor power handler opens by releasing the latched
                 // processor-hot limit; without it the package stays capped even
                 // in the Performance profile.

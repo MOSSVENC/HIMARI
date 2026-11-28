@@ -252,6 +252,29 @@ mod tests {
     }
 
     #[test]
+    /// The vendor dispatch has 86 non-default branches. 49 carry a key-level
+    /// meaning and decode; the rest are internal notifications (N) or have no
+    /// readable evidence (C). Pinning them here stops a later edit from mapping
+    /// an ID on a guess - the 0x7b ComboSwap mistake was exactly that.
+    #[test]
+    fn internal_and_unresolved_vendor_ids_stay_unmapped() {
+        const INTERNAL: [u8; 20] = [
+            0x26, 0x2c, 0x2d, 0x2e, 0x2f, 0x39, 0x3b, 0x3c, 0x42, 0x43, 0x46, 0x47, 0x48, 0x54,
+            0x6c, 0xba, 0xbb, 0xc0, 0xd1, 0xd2,
+        ];
+        const UNRESOLVED: [u8; 17] = [
+            0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x41, 0x44, 0x4e, 0x4f, 0x71,
+            0x8b, 0x8c, 0x8d,
+        ];
+        for id in INTERNAL.into_iter().chain(UNRESOLVED) {
+            assert_eq!(
+                notification(i64::from(id)).event(),
+                None,
+                "vendor id {id:#04x} gained a mapping; update docs/fn-coverage.md and                  replace it in this list only with evidence"
+            );
+        }
+    }
+
     fn captured_vendor_ids_decode_to_their_branches() {
         assert_eq!(
             notification(0x5d).event(),
