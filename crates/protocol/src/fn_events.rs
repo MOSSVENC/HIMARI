@@ -122,6 +122,13 @@ impl FnNotification {
             0xeb => FnEvent::MobileRadio(true),
             0xf6 => FnEvent::Camera(false),
             0xf7 => FnEvent::Camera(true),
+            // Branch reads model/version/name and reports them; no side effect.
+            0x7c => FnEvent::SystemInfo,
+            // Branch launches FnKey with -kb, i.e. asks for the keyboard panel.
+            0x83 => FnEvent::KeyboardPanel,
+            // Branch strings: FlexiCharger + _StartCharger / _StopCharger.
+            0xf0 => FnEvent::ChargerControl(true),
+            0xf1 => FnEvent::ChargerControl(false),
             0xf8 => FnEvent::CameraMicrophone(false),
             0xf9 => FnEvent::CameraMicrophone(true),
             // Both branches toggle the current Windows state on a Precision
@@ -187,6 +194,12 @@ pub enum FnEvent {
     HallSensor(bool),
     /// Vendor ID 132: open the Windows recovery settings page.
     OpenRecovery,
+    /// Vendor ID 124: the panel asks for model/version information.
+    SystemInfo,
+    /// Vendor ID 131: the panel presses the keyboard-page key.
+    KeyboardPanel,
+    /// FlexiCharger start/stop request (vendor IDs 240 and 241).
+    ChargerControl(bool),
     /// FlexiKey access switch position (vendor IDs 301 and 302).
     FlexiAccess(bool),
     /// Discrete GPU switch position (vendor IDs 303 and 304).
@@ -331,5 +344,17 @@ mod tests {
         // OSD enum table: 0x45 -> "CAMERA OFF", 0x84 -> Windows recovery page.
         assert_eq!(notification(0x45).event(), Some(FnEvent::Camera(false)));
         assert_eq!(notification(0x84).event(), Some(FnEvent::OpenRecovery));
+        // 0x7c reports model/version, 0x83 asks for the keyboard panel, and
+        // 0xf0/0xf1 are the FlexiCharger start/stop pair.
+        assert_eq!(notification(0x7c).event(), Some(FnEvent::SystemInfo));
+        assert_eq!(notification(0x83).event(), Some(FnEvent::KeyboardPanel));
+        assert_eq!(
+            notification(0xf0).event(),
+            Some(FnEvent::ChargerControl(true))
+        );
+        assert_eq!(
+            notification(0xf1).event(),
+            Some(FnEvent::ChargerControl(false))
+        );
     }
 }

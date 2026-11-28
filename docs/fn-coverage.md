@@ -71,18 +71,18 @@ OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值�
 
 证据分级：**F** 已映射；**A** 分支体自身有字符串或 OSD 标签；**B** 分支体无字符串但一层调用内有；**C** 两层内均无可读字符串。
 
-统计：{'F': 45, 'A': 14, 'B': 10, 'C': 17}
+统计：{'F': 49, 'N': 20, 'C': 17}（A/B 两档本轮已清零：能实现的转 F，内部通知的转 N）
 
 | 编号 | 证据 | 定性 |
 |---|---|---|
 | 0x20 | F | 已映射进解码器 |
 | 0x21 | F | 已映射进解码器 |
 | 0x25 | F | 已映射进解码器 |
-| 0x26 | A | 分支字符串：mousecomputer |
-| 0x2c | B | 调用内字符串：Stop Polling, level= |
-| 0x2d | B | 调用内字符串：Stop Polling, level= |
-| 0x2e | A | 分支字符串：PowerBIOSServer_Out |
-| 0x2f | B | 调用内字符串：Battery temp= |
+| 0x26 | N | 内部通知，无按键语义：只有机型名 mousecomputer，无功能线索 |
+| 0x2c | N | 内部通知，无按键语义：内部脉冲（置值→Sleep→复位），非按键语义 |
+| 0x2d | N | 内部通知，无按键语义：内部脉冲（置值→Sleep→复位），非按键语义 |
+| 0x2e | N | 内部通知，无按键语义：PowerBIOSServer 日志输出 |
+| 0x2f | N | 内部通知，无按键语义：电池温度日志 |
 | 0x30 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x31 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x32 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
@@ -92,37 +92,37 @@ OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值�
 | 0x36 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x37 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x38 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
-| 0x39 | A | 分支字符串：clevofnkey^209 |
+| 0x39 | N | 内部通知，无按键语义：clevofnkey^209 背光动作码族，未定具体动作 |
 | 0x3a | F | 已映射进解码器 |
-| 0x3b | B | 调用内字符串：Set Fn Lock status= |
-| 0x3c | B | 调用内字符串：w_arg254^ |
+| 0x3b | N | 内部通知，无按键语义：Fn Lock 状态上报，交互已由 0x25 覆盖 |
+| 0x3c | N | 内部通知，无按键语义：调用内部工具 HyCcd.exe |
 | 0x3f | F | 已映射进解码器 |
 | 0x40 | F | 已映射进解码器 |
 | 0x41 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
-| 0x42 | A | OSD 标签：CAMERA ON / TOUCHPAD ON |
-| 0x43 | A | 分支字符串：NHxxAC_AF_DelayTimer.Interval= |
+| 0x42 | N | 内部通知，无按键语义：同时含 CAMERA / TOUCHPAD 多条标签，无法归一为单一事件 |
+| 0x43 | N | 内部通知，无按键语义：NHxxAC_AF 定时器内部逻辑 |
 | 0x44 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x45 | F | 已映射进解码器 |
-| 0x46 | A | OSD 标签：QUIET / POWER SAVING |
-| 0x47 | A | 分支字符串：Set Fan Mode by power mode |
-| 0x48 | A | 分支字符串：Set APP Data |
+| 0x46 | N | 内部通知，无按键语义：电源模式族标签，交互已由 0x59 覆盖 |
+| 0x47 | N | 内部通知，无按键语义：按电源模式设风扇的内部逻辑 |
+| 0x48 | N | 内部通知，无按键语义：Set APP Data，内部写数据 |
 | 0x4e | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x4f | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
-| 0x54 | A | 分支字符串：w_arg254^ |
+| 0x54 | N | 内部通知，无按键语义：转调旧控制台 cc30wk.exe 0x0025 |
 | 0x59 | F | 已映射进解码器 |
 | 0x5d | F | 已映射进解码器 |
 | 0x60 | F | 已映射进解码器 |
 | 0x61 | F | 已映射进解码器 |
 | 0x6a | F | 已映射进解码器 |
 | 0x6b | F | 已映射进解码器 |
-| 0x6c | A | 分支字符串：w_arg254^ |
+| 0x6c | N | 内部通知，无按键语义：转调旧控制台 cc30wk.exe 0x0044 |
 | 0x70 | F | 已映射进解码器 |
 | 0x71 | C | 证据不足：分支体只调用混淆方法，两层内无可读字符串 |
 | 0x7b | F | 已映射进解码器 |
-| 0x7c | B | 调用内字符串：model= |
+| 0x7c | F | 已映射进解码器（SystemInfo / KeyboardPanel / ChargerControl） |
 | 0x81 | F | 已映射进解码器 |
 | 0x82 | F | 已映射进解码器 |
-| 0x83 | A | 分支字符串：-kb |
+| 0x83 | F | 已映射进解码器（SystemInfo / KeyboardPanel / ChargerControl） |
 | 0x84 | F | 已映射进解码器 |
 | 0x85 | F | 已映射进解码器 |
 | 0x8a | F | 已映射进解码器 |
@@ -137,24 +137,24 @@ OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值�
 | 0xa7 | F | 已映射进解码器 |
 | 0xb8 | F | 已映射进解码器 |
 | 0xb9 | F | 已映射进解码器 |
-| 0xba | B | 调用内字符串：Error occurred while enumerati |
-| 0xbb | B | 调用内字符串：Error occurred while enumerati |
-| 0xc0 | A | 分支字符串：do Lid Do nothing, SYSData.AcO |
+| 0xba | N | 内部通知，无按键语义：NVIDIA DIA 供电枚举 |
+| 0xbb | N | 内部通知，无按键语义：NVIDIA DIA 供电枚举 |
+| 0xc0 | N | 内部通知，无按键语义：合盖行为配置，非按键 |
 | 0xc7 | F | 已映射进解码器 |
 | 0xc8 | F | 已映射进解码器 |
 | 0xc9 | F | 已映射进解码器 |
 | 0xca | F | 已映射进解码器 |
 | 0xcb | F | 已映射进解码器 |
 | 0xcc | F | 已映射进解码器 |
-| 0xd1 | B | 调用内字符串：LowBatteryLevelReg= |
-| 0xd2 | B | 调用内字符串：LowBatteryLevel= |
+| 0xd1 | N | 内部通知，无按键语义：电池电量阈值注册表 |
+| 0xd2 | N | 内部通知，无按键语义：电池电量阈值 |
 | 0xd7 | F | 已映射进解码器 |
 | 0xde | F | 已映射进解码器 |
 | 0xdf | F | 已映射进解码器 |
 | 0xea | F | 已映射进解码器 |
 | 0xeb | F | 已映射进解码器 |
-| 0xf0 | A | 分支字符串：FlexiCharger |
-| 0xf1 | A | 分支字符串：FlexiCharger |
+| 0xf0 | F | 已映射进解码器（SystemInfo / KeyboardPanel / ChargerControl） |
+| 0xf1 | F | 已映射进解码器（SystemInfo / KeyboardPanel / ChargerControl） |
 | 0xf6 | F | 已映射进解码器 |
 | 0xf7 | F | 已映射进解码器 |
 | 0xf8 | F | 已映射进解码器 |
@@ -177,3 +177,42 @@ C 档的 17 个是 `0x26 0x30–0x38 0x41 0x44 0x4e 0x4f 0x71 0x8b–0x8d`。它
 是查了两层仍无线索：分支体只调用单字母类名的方法，方法体内也没有字符串常量。
 继续下钻要对这几个混淆方法做数据流分析，成本远高于收益，因此明确记录为证据不足，
 不按猜测填进解码器——`0x7b` 的教训就是猜错会把 OSD 显示成完全无关的功能。
+
+## 本轮：A/B 两档清零（2026-11-29）
+
+24 个已定性未实现的条目，逐个判过之后只有 4 个该接进解码器，其余 20 个是
+**内部通知而非按键**，接进去反而会伪造行为：
+
+```text
+新增映射（4）
+0x7c  SystemInfo       分支读 model/version/name 后上报，无副作用
+0x83  KeyboardPanel    分支以 -kb 启动 FnKey，即请求键盘面板
+0xf0  ChargerControl(true)   分支字符串 FlexiCharger + _StartCharger
+0xf1  ChargerControl(false)  同上 + _StopCharger
+
+转为 N 档（20，内部通知，无按键语义）
+0x26  只有机型名 mousecomputer，无功能线索
+0x2c 0x2d  置值 → Sleep → 复位的内部脉冲
+0x2e  PowerBIOSServer 日志
+0x2f  电池温度日志
+0x39  clevofnkey^209 背光动作码族，具体动作未定
+0x3b  Fn Lock 状态上报，交互已由 0x25 覆盖
+0x3c  调用内部工具 HyCcd.exe
+0x42  同时含 CAMERA / TOUCHPAD 多条标签，无法归一为单一事件
+0x43  NHxxAC_AF 定时器内部逻辑
+0x46  电源模式族标签，交互已由 0x59 覆盖
+0x47  按电源模式设风扇的内部逻辑
+0x48  Set APP Data 内部写数据
+0x54 0x6c  转调旧控制台 cc30wk.exe
+0xba 0xbb  NVIDIA DIA 供电枚举
+0xc0  合盖行为配置
+0xd1 0xd2  电池电量阈值
+```
+
+最终分布：
+
+```text
+F  49  已映射，有解码测试
+N  20  内部通知，明确不接（附原因）
+C  17  两层调用内无可读证据
+```
