@@ -19,6 +19,8 @@ declare -A ceilings=(
     # Brightness plus the identity-ramp capability probe: GetDC, the probe's
     # SetDeviceGammaRamp and ReleaseDC join the existing gamma write.
     ["crates/app/src/system_controls/display.rs"]=5
+    # CCD topology switching for Fn+F2: buffer sizing, topology query, apply.
+    ["crates/app/src/system_controls/display_mode.rs"]=3
     ["crates/app/src/system_controls/audio.rs"]=1
     ["crates/app/src/input.rs"]=2
     ["crates/app/src/runtime_state.rs"]=1
@@ -73,7 +75,7 @@ total=0
 failed=0
 # Includes the five audited hook handle/event boundaries and six uninstaller
 # boundaries; the dispatcher and tray ceilings were lowered after refactoring.
-max_total=108
+max_total=111
 
 while IFS= read -r file; do
     count=$(grep -o -E '\bunsafe\b' "$file" | wc -l)

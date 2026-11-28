@@ -56,6 +56,30 @@ AppxManifest.xml  <uap:Protocol Name="clevofnkey">
 
 动作码表本身在 FnKey.exe 内部，是下一步要定位的目标。这条修正了此前"clevofnkey 是设置值"的误判。
 
+## 2026-11-29 Fn+Backspace = 0x7b（已确认）
+
+完整证据链，三步都能复核：
+
+```text
+1) 把 FnKey.il 里全部 2038 个混淆字符串常量解码，得到 2036 条字符串，其中有
+   -770452983 => FLEXIKEY ON
+   -770452969 => FLEXIKEY OFF
+
+2) 定义这两个字符串的枚举→文本方法（RVA 0x3a610）开头是
+     ldarg.1 / ldc.i4.2 / sub / switch (...)
+   所以 枚举值 = switch 下标 + 2。IL_0207 在下标 31 → 枚举 33 = FLEXIKEY ON
+   IL_0212 在下标 32 → 枚举 34 = FLEXIKEY OFF
+
+3) 全文件只有 IL_13ee / IL_13fd 两处设置这两个枚举值，位于分支 IL_13a9 内。
+   dispatch 里 IL_13a9 对应的下标是 91 → 通知编号 0x20 + 91 = 0x7b
+```
+
+该分支的行为：先检查两个能力位，再把 FlexiKey 状态读出来，为 1 显示
+FLEXIKEY OFF、否则显示 FLEXIKEY ON，然后启动 500 ms 定时器关闭 OSD。开关本身由固件完成。
+
+**我们此前把 0x7b 映射成 `ComboSwap(true)`（Win/Fn 交换）是错的**，已改为
+`FnEvent::FlexiKey`，OSD 显示 "FlexiKey / Fn + Backspace"。
+
 ## 结论
 
 **没有全反编译完**：86 个有效分支里还有 47 个没定性。之前的"宽标识符 34/35"指的是我们自己的解码表覆盖，不等于原厂分支全覆盖。要继续做的是逐分支定性这 47 个。

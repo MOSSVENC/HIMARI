@@ -102,6 +102,15 @@ pub(crate) fn state_view(event: FnEvent, fan: Option<(u32, u32)>) -> Option<OsdV
         FnEvent::ScrollLock(enabled) => {
             OsdView::new(tr("Scroll Lock").to_owned(), on_off(enabled), Glyph::Key)
         }
+        // The vendor branch reads the FlexiKey state and shows FLEXIKEY ON or
+        // FLEXIKEY OFF. The switch itself is firmware-side, and the FlexiKey
+        // AppX owns the state, so the OSD reports the key rather than inventing
+        // a value we cannot read.
+        FnEvent::FlexiKey => OsdView::new(
+            tr("FlexiKey").to_owned(),
+            tr("Fn + Backspace").to_owned(),
+            Glyph::Keyboard,
+        ),
         FnEvent::FlexiAccess(enabled) => OsdView::new(
             tr("FlexiKey access").to_owned(),
             on_off(enabled),
@@ -150,7 +159,7 @@ pub(crate) fn event_title(event: FnEvent) -> &'static str {
         FnEvent::CameraMicrophone(_) => tr("Camera and microphone"),
         FnEvent::TouchpadToggle { .. } => tr("Touchpad"),
         FnEvent::ComboSwap(_) => tr("Win / Fn swap"),
-        FnEvent::FlexiAccess(_) => tr("FlexiKey access"),
+        FnEvent::FlexiKey | FnEvent::FlexiAccess(_) => tr("FlexiKey"),
         FnEvent::DiscreteGpuSwitch(_) => tr("Discrete GPU"),
         FnEvent::DisplaySwitch => tr("Display"),
         FnEvent::AirplaneToggle => tr("Airplane mode"),
@@ -313,7 +322,7 @@ mod tests {
     #[test]
     fn every_state_event_keeps_its_glyph() {
         use crate::osd_glyph::Glyph;
-        let cases: [(FnEvent, Glyph); 12] = [
+        let cases: [(FnEvent, Glyph); 13] = [
             (FnEvent::FanNotice(FanNotice::Turbo), Glyph::Fan),
             (FnEvent::FanNotice(FanNotice::AntiDustRunning), Glyph::Fan),
             (FnEvent::SilentMode(true), Glyph::Moon),
@@ -322,6 +331,7 @@ mod tests {
             (FnEvent::CapsLock(true), Glyph::Key),
             (FnEvent::NumLock(true), Glyph::Key),
             (FnEvent::ScrollLock(true), Glyph::Key),
+            (FnEvent::FlexiKey, Glyph::Keyboard),
             (FnEvent::FlexiAccess(true), Glyph::Key),
             (FnEvent::DiscreteGpuSwitch(true), Glyph::Bolt),
             (FnEvent::CameraMicrophone(true), Glyph::Microphone),

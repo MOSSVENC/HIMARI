@@ -42,6 +42,7 @@ pub(crate) enum Glyph {
     Alert,
     Film,
     Leaf,
+    Screens,
 }
 
 impl Glyph {
@@ -66,6 +67,7 @@ impl Glyph {
             Self::Alert => 14,
             Self::Film => 15,
             Self::Leaf => 16,
+            Self::Screens => 17,
         }
     }
 
@@ -87,6 +89,7 @@ impl Glyph {
             14 => Self::Alert,
             15 => Self::Film,
             16 => Self::Leaf,
+            17 => Self::Screens,
             _ => Self::None,
         }
     }
@@ -195,6 +198,12 @@ impl Glyph {
                 Prim::Arc(24.0, 24.0, 8.0, 0.25, 0.75),
                 Prim::Line(24.0, 8.0, 24.0, 40.0),
             ],
+            // Screens: two overlapping panels, the display-switch mark.
+            Self::Screens => &[
+                Prim::Rect(4.0, 10.0, 26.0, 20.0, 3.0),
+                Prim::Rect(18.0, 18.0, 26.0, 20.0, 3.0),
+                Prim::Line(8.0, 34.0, 22.0, 34.0),
+            ],
             // Alert: ring with a bang.
             Self::Alert => &[
                 Prim::Ring(24.0, 26.0, 13.0),
@@ -293,6 +302,7 @@ mod tests {
             Glyph::Alert,
             Glyph::Film,
             Glyph::Leaf,
+            Glyph::Screens,
         ] {
             assert!(!glyph.prims().is_empty(), "glyph {glyph:?} has no geometry");
         }
@@ -308,7 +318,7 @@ mod tests {
         assert_eq!(coverage(&dot, 4.0, 4.0, 1.0), 1.0);
     }
 
-    const ALL_GLYPHS: [Glyph; 17] = [
+    const ALL_GLYPHS: [Glyph; 18] = [
         Glyph::None,
         Glyph::Keyboard,
         Glyph::Lock,
@@ -326,6 +336,7 @@ mod tests {
         Glyph::Alert,
         Glyph::Film,
         Glyph::Leaf,
+        Glyph::Screens,
     ];
 
     /// The integer id is the only place a glyph crosses into the compositor,

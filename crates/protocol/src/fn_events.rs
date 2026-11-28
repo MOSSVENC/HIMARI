@@ -91,9 +91,10 @@ impl FnNotification {
             0x6a => FnEvent::FanNotice(FanNotice::MaxQ),
             0x6b => FnEvent::FanNotice(FanNotice::Custom),
             0x70 => FnEvent::NoiselessFanToggle,
-            // The vendor handler for this ID reads the current swap state and
-            // reports the opposite of it.
-            0x7b => FnEvent::ComboSwap(true),
+            // The vendor branch for this ID reads the FlexiKey state and shows
+            // "FLEXIKEY ON" or "FLEXIKEY OFF"; the toggle itself happens in
+            // firmware, so this notification is state reporting only.
+            0x7b => FnEvent::FlexiKey,
             0x8a => FnEvent::BacklightCycle,
             0x8f => FnEvent::FanNotice(FanNotice::Maximum),
             0x95 => FnEvent::ControlCenterToggle,
@@ -168,6 +169,8 @@ pub enum FnEvent {
     AirplaneToggle,
     /// Win/Fn key swap notification (vendor ID 123).
     ComboSwap(bool),
+    /// Fn+Backspace: firmware toggled FlexiKey and reports the new state.
+    FlexiKey,
     /// FlexiKey access switch position (vendor IDs 301 and 302).
     FlexiAccess(bool),
     /// Discrete GPU switch position (vendor IDs 303 and 304).
@@ -302,6 +305,6 @@ mod tests {
 
     #[test]
     fn combo_swap_notification_decodes() {
-        assert_eq!(notification(0x7b).event(), Some(FnEvent::ComboSwap(true)));
+        assert_eq!(notification(0x7b).event(), Some(FnEvent::FlexiKey));
     }
 }
