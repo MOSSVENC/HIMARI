@@ -115,6 +115,48 @@ FLEXIKEY OFF、否则显示 FLEXIKEY ON，然后启动 500 ms 定时器关闭 OS
 **我们此前把 0x7b 映射成 `ComboSwap(true)`（Win/Fn 交换）是错的**，已改为
 `FnEvent::FlexiKey`，OSD 显示 "FlexiKey / Fn + Backspace"。
 
+## 2026-11-29 枚举标签表：把分支语义锁死
+
+OSD 文本方法的 switch 有 77 个分支，每个分支对应一个枚举值，映射公式 `枚举值 = 下标 + 2`。
+解出的完整标签表（节选）：
+
+```text
+2   AIRPLANE MODE OFF        3   AIRPLANE MODE ON
+4   BACKLIGHT HIGH           5   BACKLIGHT LOW
+6   BACKLIGHT KEYBOARD OFF   7   BACKLIGHT KEYBOARD ON
+10  CAMERA OFF              11  CAMERA ON
+12  CAPS LOCK OFF           13  CAPS LOCK ON
+14  DOCKING STATION UNPLUGGED   15  DOCKING STATION PLUGGED
+18  NUM LOCK OFF            19  NUM LOCK ON
+20  SCR LOCK OFF            21  SCR LOCK ON
+24  TOUCHPAD OFF            25  TOUCHPAD ON
+28  FAN SPEED AUTO          29  FAN SPEED MAX
+33  FLEXIKEY ON             34  FLEXIKEY OFF
+```
+
+据此对每个分支自动反查，得到的权威对照（只列非默认分支里有标签的）：
+
+```text
+0x25 FN UNLOCK, FN LOCK          0x3a FAN SPEED TURBO
+0x40 FAN SPEED ANTI-DUST RUNNING 0x42 CAMERA ON, TOUCHPAD ON/OFF
+0x45 CAMERA OFF                  0x46 电源模式族 + TOUCHPAD
+0x6a FAN SPEED MAXQ              0x6b FAN SPEED CUSTOM
+0x70 FAN SPEED SILENT/AUTO       0x7b FLEXIKEY OFF/ON
+0x8f FAN SPEED MAX               0xa6/0xa7 DOCKING STATION PLUGGED/UNPLUGGED
+0xc7-0xcc NUM/CAPS/SCR LOCK     0xf6/0xf7 CAMERA OFF/ON
+0xf8/0xf9 BUILT-IN CAMERA MIC    0xfd TOUCHPAD
+```
+
+**核对结论：`0xc7–0xcc`、`0xf6–0xf9` 我们本来就映射正确**，此前把它们列进"缺失"是我正则漏读多分支臂造成的误报。
+
+## 精确覆盖（修正）
+
+```text
+原厂非默认分支   86
+我们已映射       43   （此前误报为 39）
+真正缺失         43
+```
+
 ## 结论
 
 **没有全反编译完**：86 个有效分支里还有 47 个没定性。之前的"宽标识符 34/35"指的是我们自己的解码表覆盖，不等于原厂分支全覆盖。要继续做的是逐分支定性这 47 个。

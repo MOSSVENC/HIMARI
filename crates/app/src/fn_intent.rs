@@ -171,6 +171,7 @@ pub(crate) fn event_title(event: FnEvent) -> &'static str {
         FnEvent::ComboSwap(_) => tr("Win / Fn swap"),
         FnEvent::FlexiKey | FnEvent::FlexiAccess(_) => tr("FlexiKey"),
         FnEvent::GpuTurbo(_) => tr("GPU Turbo"),
+        FnEvent::OpenRecovery => tr("Recovery"),
         FnEvent::HallSensor(_) => tr("Hall sensor"),
         FnEvent::DiscreteGpuSwitch(_) => tr("Discrete GPU"),
         FnEvent::DisplaySwitch => tr("Display"),

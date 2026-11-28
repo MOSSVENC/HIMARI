@@ -98,6 +98,10 @@ impl FnNotification {
             0x8a => FnEvent::BacklightCycle,
             0x8f => FnEvent::FanNotice(FanNotice::Maximum),
             // Branch strings: "GPU Turbo off" / "GPU Turbo on".
+            // Branch enum label: "CAMERA OFF" / "CAMERA ON".
+            0x45 => FnEvent::Camera(false),
+            // Vendor opens the Windows recovery settings page here.
+            0x84 => FnEvent::OpenRecovery,
             0x60 => FnEvent::GpuTurbo(false),
             0x61 => FnEvent::GpuTurbo(true),
             // Branch strings: "hall sensor on" / "hall sensor off".
@@ -181,6 +185,8 @@ pub enum FnEvent {
     GpuTurbo(bool),
     /// Hall sensor state for the lid/cover switch (vendor IDs 184 and 185).
     HallSensor(bool),
+    /// Vendor ID 132: open the Windows recovery settings page.
+    OpenRecovery,
     /// FlexiKey access switch position (vendor IDs 301 and 302).
     FlexiAccess(bool),
     /// Discrete GPU switch position (vendor IDs 303 and 304).
@@ -322,5 +328,8 @@ mod tests {
         assert_eq!(notification(0x61).event(), Some(FnEvent::GpuTurbo(true)));
         assert_eq!(notification(0xb8).event(), Some(FnEvent::HallSensor(true)));
         assert_eq!(notification(0xb9).event(), Some(FnEvent::HallSensor(false)));
+        // OSD enum table: 0x45 -> "CAMERA OFF", 0x84 -> Windows recovery page.
+        assert_eq!(notification(0x45).event(), Some(FnEvent::Camera(false)));
+        assert_eq!(notification(0x84).event(), Some(FnEvent::OpenRecovery));
     }
 }

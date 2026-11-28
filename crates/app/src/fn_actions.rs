@@ -67,6 +67,17 @@ pub(crate) fn execute(event: FnEvent) -> Result<Option<OsdView>, String> {
             toggle_combo_swap()?,
             Glyph::Keyboard,
         ))),
+        FnEvent::OpenRecovery => {
+            std::process::Command::new("control.exe")
+                .args(["/name", "Microsoft.Recovery"])
+                .spawn()
+                .map_err(|error| error.to_string())?;
+            Ok(Some(OsdView::new(
+                tr("Recovery").to_owned(),
+                tr("Opening Windows recovery settings").to_owned(),
+                Glyph::Window,
+            )))
+        }
         FnEvent::DisplaySwitch => {
             let topology = crate::system_controls::cycle_display()?;
             let title = tr("Display").to_owned();
