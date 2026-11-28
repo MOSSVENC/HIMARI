@@ -591,10 +591,11 @@ mod windows_impl {
                 height,
             } = spec;
             let font = wide(face);
-            // SAFETY: the face name is a live UTF-16 buffer and the remaining
-            // arguments are documented font metrics.
-            let handle: HFONT = unsafe {
-                CreateFontW(
+            // SAFETY: the face name is a live UTF-16 buffer, the remaining
+            // arguments are documented font metrics, and the created font is used
+            // only through the mask DC below and deleted before returning.
+            unsafe {
+                let handle: HFONT = CreateFontW(
                     px_size,
                     0,
                     0,
@@ -609,14 +610,10 @@ mod windows_impl {
                     ANTIALIASED_QUALITY as u32,
                     DEFAULT_PITCH as u32,
                     font.as_ptr(),
-                )
-            };
-            if handle.is_null() {
-                return;
-            }
-            // SAFETY: the mask DC and bitmap are live for the lifetime of
-            // `self`; the font was created above and is freed at the end.
-            unsafe {
+                );
+                if handle.is_null() {
+                    return;
+                }
                 let previous = SelectObject(self.mask.dc, handle);
                 SetBkMode(self.mask.dc, TRANSPARENT as i32);
                 SetTextColor(self.mask.dc, 0x00FF_FFFF);
@@ -636,7 +633,7 @@ mod windows_impl {
                 );
                 SelectObject(self.mask.dc, previous);
                 DeleteObject(handle);
-            }
+            };
         }
 
         /// Rasterise the current title and detail into the mask surface.
