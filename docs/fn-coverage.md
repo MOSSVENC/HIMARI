@@ -16,7 +16,42 @@ switch 条目总数      222
 | Fn+1 风扇最大 | `0x8f` → `IL_22b8` | **已解码**：`FanNotice::Maximum`，OSD 显示 "Maximum fan" 并带 CPU/GPU 转速。原厂该分支还有关联写操作，我们按"提示不当作写命令"处理，实际动作由 EC 完成 |
 | Fn+Backspace FlexiKey 开关 | 未确认 | 候选 `0x83`（`Launch fnkey -kb` + `clevofnkey^20c`）与 `0x26`，尚未从分支体确认，不做猜测 |
 
-## 未解码的 47 个分支
+## 逐分支定性表（2026-11-29 第二轮）
+
+证据分级：**A** = 分支体内直接解出字符串；**B** = 分支体调用形态可判但无字符串；**C** = 目前证据不足。
+
+| 编号 | 级别 | 定性 |
+|---|---|---|
+| 0x20 0x21 0x81 0x82 0x8a 0x9e 0x9f | A | `clevofnkey^201` → 键盘背光族 |
+| 0x25 0x3a | A | `Disable Fn Lock` / `Enable Fn Lock` |
+| **0x60 / 0x61** | A | **`GPU Turbo off` / `GPU Turbo on`**（已映射 `GpuTurbo(bool)`） |
+| **0xb8 / 0xb9** | A | **`hall sensor on` / `hall sensor off`**（已映射 `HallSensor(bool)`） |
+| 0x83 | A | `-kb` + `Launch fnkey -kb` → 打开键盘/FlexiKey 页面 |
+| 0x84 | A | `control.exe /name Microsoft.Recovery` → 打开恢复设置 |
+| 0x3f | A | `KB Status=` + `clevofnkey^20A` → 背光切换 |
+| 0x95 | A | `UWPAppsflags=` + `OpenControlCenterUI=` → 控制中心开关 |
+| 0xd7 0x8f 0xba 0xbb 0x3b 0x3c 0x2f | A | `SDCA029` / `SDC4143` / `clevofnkey^1ff` → GPU 切换与显卡族 |
+| 0xc0 | A | `LIDACTIONAC` / `LIDACTIONDC` → 合盖行为 |
+| 0xf0 / 0xf1 | A | `_StartCharger` / `_StopCharger` → 电池充电控制 |
+| 0xc8–0xcc 0xd1 0xd2 0xde 0xdf 0xea 0xeb | A | `FlexiCharger` / `_BatteryManagerPlus_MCJ` → 充电阈值族 |
+| 0x47 | A | `Set Fan Mode by power mode` / `SetFanMode: 6(Custom)` |
+| 0x48 | A | `Set APP Data` |
+| 0x45 | A | `Support limit NV GPU clock` |
+| 0x46 | A | `Received Screen Off event and Shutdown`（MEDION 机型） |
+| 0x42 | A | `CCD status Unknown` / `dchu` |
+| 0x43 | A | `NHxxAC_AF_DelayTimer` 10 ms / 5 s |
+| 0xfc | A | `Get Reg APP Data` |
+| 0xfd | A | `clevofnkey^20d` + `\TPStatus.exe` → 触摸板 |
+| 0x5d | A | `\TPStatus.exe` → 触摸板状态 |
+| 0x54 0x6c 0xf6 0xf7 | A | 转调 `\cc30wk.exe 0x0025 / 0x0044 / 0x0034` |
+| 0x39 0x4e 0x4f | A | `clevofnkey^209` |
+| 0x26 | C | 只有 `mousecomputer`（机型名），无其它证据 |
+| 0x2c 0x2d | B | 形态为「置值 → Sleep → 复位」的脉冲 |
+| 0x2e | A | `PowerBIOSServer_Out` / `OutLog` |
+| 0x30–0x38 | B | 连续 9 个分支，形态一致，疑为 Fn+F1..F9 的 OSD 资源 | 
+| 0x40 0x41 0x44 0x7c 0x85 0x8b–0x8d 0xa6 0xa7 0xc7 0xf8 0xf9 | C | 分支体只调用混淆方法，无字符串，需继续下钻 |
+
+## 仍未解码的分支
 
 ```text
 0x26 0x2c 0x2d 0x2e 0x2f 0x30 0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39

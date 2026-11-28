@@ -111,6 +111,16 @@ pub(crate) fn state_view(event: FnEvent, fan: Option<(u32, u32)>) -> Option<OsdV
             tr("Fn + Backspace").to_owned(),
             Glyph::Keyboard,
         ),
+        FnEvent::GpuTurbo(enabled) => OsdView::new(
+            tr("GPU Turbo").to_owned(),
+            on_off(enabled),
+            Glyph::Bolt,
+        ),
+        FnEvent::HallSensor(enabled) => OsdView::new(
+            tr("Hall sensor").to_owned(),
+            on_off(enabled),
+            Glyph::Window,
+        ),
         FnEvent::FlexiAccess(enabled) => OsdView::new(
             tr("FlexiKey access").to_owned(),
             on_off(enabled),
@@ -160,6 +170,8 @@ pub(crate) fn event_title(event: FnEvent) -> &'static str {
         FnEvent::TouchpadToggle { .. } => tr("Touchpad"),
         FnEvent::ComboSwap(_) => tr("Win / Fn swap"),
         FnEvent::FlexiKey | FnEvent::FlexiAccess(_) => tr("FlexiKey"),
+        FnEvent::GpuTurbo(_) => tr("GPU Turbo"),
+        FnEvent::HallSensor(_) => tr("Hall sensor"),
         FnEvent::DiscreteGpuSwitch(_) => tr("Discrete GPU"),
         FnEvent::DisplaySwitch => tr("Display"),
         FnEvent::AirplaneToggle => tr("Airplane mode"),

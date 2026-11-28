@@ -97,6 +97,12 @@ impl FnNotification {
             0x7b => FnEvent::FlexiKey,
             0x8a => FnEvent::BacklightCycle,
             0x8f => FnEvent::FanNotice(FanNotice::Maximum),
+            // Branch strings: "GPU Turbo off" / "GPU Turbo on".
+            0x60 => FnEvent::GpuTurbo(false),
+            0x61 => FnEvent::GpuTurbo(true),
+            // Branch strings: "hall sensor on" / "hall sensor off".
+            0xb8 => FnEvent::HallSensor(true),
+            0xb9 => FnEvent::HallSensor(false),
             0x95 => FnEvent::ControlCenterToggle,
             0xa6 => FnEvent::Docking(true),
             0xa7 => FnEvent::Docking(false),
@@ -171,6 +177,10 @@ pub enum FnEvent {
     ComboSwap(bool),
     /// Fn+Backspace: firmware toggled FlexiKey and reports the new state.
     FlexiKey,
+    /// GPU Turbo state reported by firmware (vendor IDs 96 and 97).
+    GpuTurbo(bool),
+    /// Hall sensor state for the lid/cover switch (vendor IDs 184 and 185).
+    HallSensor(bool),
     /// FlexiKey access switch position (vendor IDs 301 and 302).
     FlexiAccess(bool),
     /// Discrete GPU switch position (vendor IDs 303 and 304).
@@ -306,5 +316,11 @@ mod tests {
     #[test]
     fn combo_swap_notification_decodes() {
         assert_eq!(notification(0x7b).event(), Some(FnEvent::FlexiKey));
+        // Branch strings read "GPU Turbo off"/"GPU Turbo on" and
+        // "hall sensor on"/"hall sensor off".
+        assert_eq!(notification(0x60).event(), Some(FnEvent::GpuTurbo(false)));
+        assert_eq!(notification(0x61).event(), Some(FnEvent::GpuTurbo(true)));
+        assert_eq!(notification(0xb8).event(), Some(FnEvent::HallSensor(true)));
+        assert_eq!(notification(0xb9).event(), Some(FnEvent::HallSensor(false)));
     }
 }
