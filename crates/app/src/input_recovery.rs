@@ -13,6 +13,7 @@
 //! writes once when it starts and once more only when the vendor console exits
 //! and ownership returns; in between it only watches for that transition.
 
+#[cfg(any(windows, test))]
 use std::time::Duration;
 #[cfg(windows)]
 use std::time::Instant;
@@ -21,6 +22,7 @@ use std::time::Instant;
 ///
 /// This is a process-list scan, not a device write: the device itself is written
 /// once per ownership change.
+#[cfg(any(windows, test))]
 const OWNERSHIP_POLL: Duration = Duration::from_secs(30);
 
 /// Start the process-lifetime filter guard once.
@@ -148,7 +150,9 @@ mod tests {
         assert_eq!(OWNERSHIP_POLL, Duration::from_secs(30));
         let source = include_str!("input_recovery.rs");
         let start = source.find("fn guard_loop()").expect("guard loop present");
-        let end = source.find("fn original_control_center_running").expect("helper present");
+        let end = source
+            .find("fn original_control_center_running")
+            .expect("helper present");
         let loop_body = &source[start..end];
         assert_eq!(
             loop_body.matches("reconcile_once()").count(),
