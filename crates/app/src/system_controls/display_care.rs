@@ -16,10 +16,21 @@ pub struct DisplayCareState {
     pub screen_saver_minutes: u32,
 }
 
+/// One-line outcome note for a restore attempt, shared by every setter so that
+/// the error text stays uniform and the setter bodies stay readable.
+#[cfg(windows)]
+fn restored(result: Result<(), String>, what: &str) -> String {
+    result.map_or_else(
+        |error| format!("could not restore {what}: {error}"),
+        |()| format!("restored {what}"),
+    )
+}
+
 #[cfg(windows)]
 pub fn display_care_state() -> Result<DisplayCareState, String> {
-    let (monitor_ac_minutes, monitor_dc_minutes) = read_monitor_timeouts()?;
-    let (screen_saver_enabled, screen_saver_minutes) = read_screen_saver_parameters()?;
+    let (monitor_ac_minutes, monitor_dc_minutes) =
+        timeouts_in_minutes(read_monitor_timeout_seconds()?);
+    let (screen_saver_enabled, screen_saver_seconds) = read_screen_saver_parameters()?;
     let screen_saver_type = read_screen_saver_type()?;
     Ok(DisplayCareState {
         taskbar_auto_hide: read_taskbar_auto_hide()?,
@@ -34,7 +45,7 @@ pub fn display_care_state() -> Result<DisplayCareState, String> {
         monitor_dc_minutes,
         screen_saver_enabled,
         screen_saver_type,
-        screen_saver_minutes,
+        screen_saver_minutes: timeout_seconds_to_minutes(screen_saver_seconds),
     })
 }
 
@@ -50,10 +61,7 @@ pub fn set_taskbar_auto_hide(enabled: bool) -> Result<(), String> {
     if read_taskbar_auto_hide()? == enabled {
         return Ok(());
     }
-    let rollback = set_taskbar_auto_hide_raw(previous).map_or_else(
-        |error| format!("could not restore taskbar auto-hide: {error}"),
-        |()| "restored taskbar auto-hide".to_owned(),
-    );
+    let rollback = restored(set_taskbar_auto_hide_raw(previous), "taskbar auto-hide");
     Err(format!(
         "taskbar auto-hide readback expected {enabled}; {rollback}"
     ))
@@ -104,15 +112,24 @@ pub fn set_taskbar_transparency(_enabled: bool) -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn set_dark_mode(enabled: bool) -> Result<(), String> {
-    let previous = read_dark_mode()?;
-    set_dark_mode_raw(enabled)?;
+    // Both registry values are captured separately: they are distinct settings
+    // that happen to be driven together, and a shared `bool` would flatten a
+    // user's divergent pair into one value on rollback.
+    let previous = read_dark_mode_values()?;
+    if let Err(error) = set_dark_mode_raw(enabled) {
+        let rollback = restored(
+            set_dark_mode_values(previous.0, previous.1),
+            "appearance mode",
+        );
+        return Err(format!("{error}; {rollback}"));
+    }
     let actual = read_dark_mode()?;
     if actual == enabled {
         return Ok(());
     }
-    let rollback = set_dark_mode_raw(previous).map_or_else(
-        |error| format!("could not restore appearance mode: {error}"),
-        |()| "restored appearance mode".to_owned(),
+    let rollback = restored(
+        set_dark_mode_values(previous.0, previous.1),
+        "appearance mode",
     );
     Err(format!(
         "appearance-mode readback expected {enabled}, got {actual}; {rollback}"
@@ -129,16 +146,20 @@ pub fn set_monitor_timeouts(ac_minutes: u32, dc_minutes: u32) -> Result<(), Stri
     if ac_minutes > 1_440 || dc_minutes > 1_440 {
         return Err("monitor timeout must be within 24 hours".to_owned());
     }
-    let previous = read_monitor_timeouts()?;
+    let previous = read_monitor_timeout_seconds()?;
     write_monitor_timeouts_raw(ac_minutes, dc_minutes)?;
-    let (actual_ac, actual_dc) = read_monitor_timeouts()?;
-    if actual_ac == ac_minutes && actual_dc == dc_minutes {
+    // Compare in seconds so sub-minute precision in the stored value does not
+    // masquerade as a failed write.
+    let actual = read_monitor_timeout_seconds()?;
+    let expected = (ac_minutes.saturating_mul(60), dc_minutes.saturating_mul(60));
+    if actual == expected {
         return Ok(());
     }
-    let rollback = write_monitor_timeouts_raw(previous.0, previous.1).map_or_else(
-        |error| format!("could not restore monitor timeouts: {error}"),
-        |()| "restored monitor timeouts".to_owned(),
+    let rollback = restored(
+        write_monitor_timeouts_raw(previous.0 / 60, previous.1 / 60),
+        "monitor timeouts",
     );
+    let (actual_ac, actual_dc) = timeouts_in_minutes(actual);
     Err(format!(
         "monitor timeout readback expected AC={ac_minutes} DC={dc_minutes}, got AC={actual_ac} DC={actual_dc}; {rollback}"
     ))
@@ -161,23 +182,38 @@ pub fn set_screen_saver(enabled: bool, screen_saver_type: u8, minutes: u32) -> R
         return Err("screen-saver timeout must be at most 999 minutes".to_owned());
     }
     let previous = display_care_state()?;
-    set_screen_saver_raw(enabled, screen_saver_type, minutes)?;
-    let (actual_enabled, actual_minutes) = read_screen_saver_parameters()?;
-    let actual_type = read_screen_saver_type()?;
-    if actual_enabled == enabled && actual_type == screen_saver_type && actual_minutes == minutes {
-        return Ok(());
-    }
-    let rollback = set_screen_saver_raw(
+    let previous_seconds = read_screen_saver_timeout_seconds()?;
+    let previous_saver = (
         previous.screen_saver_enabled,
         previous.screen_saver_type,
-        previous.screen_saver_minutes,
-    )
-    .map_or_else(
-        |error| format!("could not restore screen saver: {error}"),
-        |()| "restored screen saver".to_owned(),
+        previous_seconds,
+    );
+    if let Err(error) = set_screen_saver_raw(enabled, screen_saver_type, minutes) {
+        let rollback = restored(
+            set_screen_saver_raw_seconds(previous_saver.0, previous_saver.1, previous_saver.2),
+            "screen saver",
+        );
+        return Err(format!("{error}; {rollback}"));
+    }
+    let actual = read_screen_saver_parameters().and_then(|(active, seconds)| {
+        read_screen_saver_type().map(|kind| (active, seconds, kind))
+    })?;
+    let (actual_enabled, actual_seconds, actual_type) = actual;
+    // Compare in seconds: storing a timeout that is not a whole minute and then
+    // comparing rounded minutes would report a false mismatch.
+    if actual_enabled == enabled
+        && actual_type == screen_saver_type
+        && actual_seconds == minutes.saturating_mul(60)
+    {
+        return Ok(());
+    }
+    let rollback = restored(
+        set_screen_saver_raw_seconds(previous_saver.0, previous_saver.1, previous_saver.2),
+        "screen saver",
     );
     Err(format!(
-        "screen-saver readback expected enabled={enabled} type={screen_saver_type} minutes={minutes}, got enabled={actual_enabled} type={actual_type} minutes={actual_minutes}; {rollback}"
+        "screen-saver readback expected enabled={enabled} type={screen_saver_type} minutes={minutes}, got enabled={actual_enabled} type={actual_type} minutes={}; {rollback}",
+        timeout_seconds_to_minutes(actual_seconds)
     ))
 }
 
@@ -236,65 +272,88 @@ fn set_taskbar_auto_hide_raw(enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn read_dark_mode() -> Result<bool, String> {
-    Ok(read_registry_dword(
-        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-        "AppsUseLightTheme",
-    )?
-    .unwrap_or(1)
-        == 0)
+fn read_dark_mode_values() -> Result<(u32, u32), String> {
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    Ok((
+        read_registry_dword(KEY, "AppsUseLightTheme")?.unwrap_or(1),
+        read_registry_dword(KEY, "SystemUsesLightTheme")?.unwrap_or(1),
+    ))
 }
 
 #[cfg(windows)]
-fn set_dark_mode_raw(enabled: bool) -> Result<(), String> {
-    let light = u32::from(!enabled);
-    write_registry_dword(
-        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-        "AppsUseLightTheme",
-        light,
-    )?;
-    write_registry_dword(
-        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-        "SystemUsesLightTheme",
-        light,
-    )?;
+fn read_dark_mode() -> Result<bool, String> {
+    // A divergent pair (apps light, system dark) cannot be expressed by one
+    // bool. Treat it as a mismatch so the caller does not report success for a
+    // state it never wrote.
+    let (apps, system) = read_dark_mode_values()?;
+    if apps == system {
+        Ok(apps == 0)
+    } else {
+        Err(format!(
+            "the appearance mode values disagree (AppsUseLightTheme={apps}, SystemUsesLightTheme={system})"
+        ))
+    }
+}
+
+#[cfg(windows)]
+fn set_dark_mode_values(apps_light: u32, system_light: u32) -> Result<(), String> {
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    write_registry_dword(KEY, "AppsUseLightTheme", apps_light)?;
+    write_registry_dword(KEY, "SystemUsesLightTheme", system_light)?;
     broadcast_setting_change("ImmersiveColorSet");
     Ok(())
 }
 
 #[cfg(windows)]
-fn read_monitor_timeouts() -> Result<(u32, u32), String> {
-    use super::power;
-    use windows_sys::core::GUID;
+fn set_dark_mode_raw(enabled: bool) -> Result<(), String> {
+    let light = u32::from(!enabled);
+    set_dark_mode_values(light, light)
+}
 
-    const VIDEO_SUBGROUP: GUID = GUID::from_u128(0x7516b95f_f776_4464_8c53_06167f40cc99);
-    const VIDEO_POWERDOWN: GUID = GUID::from_u128(0x3c0bc021_c8a8_4e07_a973_6b14cbcb2b7e);
+/// Reads a timeout expressed in seconds back as whole minutes, rounding up so
+/// that stored sub-minute values are not silently reported as a smaller state.
+#[cfg(any(windows, test))]
+fn timeout_seconds_to_minutes(seconds: u32) -> u32 {
+    seconds.div_ceil(60)
+}
 
-    let (ac, dc) = power::read_pair(&VIDEO_SUBGROUP, &VIDEO_POWERDOWN)
-        .map_err(|_| "the active power scheme does not expose monitor timeout".to_owned())?;
-    Ok((ac / 60, dc / 60))
+/// The power API stores seconds. Callers that show minutes must round up:
+/// truncating would let a 90-second timeout read back as "1 minute", and the
+/// readback guard would then reject a value Windows had accepted.
+#[cfg(windows)]
+fn timeouts_in_minutes(seconds: (u32, u32)) -> (u32, u32) {
+    (
+        timeout_seconds_to_minutes(seconds.0),
+        timeout_seconds_to_minutes(seconds.1),
+    )
 }
 
 #[cfg(windows)]
-fn write_monitor_timeout_raw(ac: bool, minutes: u32) -> Result<(), String> {
+fn read_monitor_timeout_seconds() -> Result<(u32, u32), String> {
     use super::power;
     use windows_sys::core::GUID;
 
     const VIDEO_SUBGROUP: GUID = GUID::from_u128(0x7516b95f_f776_4464_8c53_06167f40cc99);
     const VIDEO_POWERDOWN: GUID = GUID::from_u128(0x3c0bc021_c8a8_4e07_a973_6b14cbcb2b7e);
-    let seconds = minutes.saturating_mul(60);
-    let result = if ac {
-        power::write_ac(&VIDEO_SUBGROUP, &VIDEO_POWERDOWN, seconds)
-    } else {
-        power::write_dc(&VIDEO_SUBGROUP, &VIDEO_POWERDOWN, seconds)
-    };
-    result.map_err(|_| "could not update monitor timeout".to_owned())
+
+    power::read_pair(&VIDEO_SUBGROUP, &VIDEO_POWERDOWN)
+        .map_err(|_| "the active power scheme does not expose monitor timeout".to_owned())
 }
 
 #[cfg(windows)]
 fn write_monitor_timeouts_raw(ac: u32, dc: u32) -> Result<(), String> {
-    write_monitor_timeout_raw(true, ac)?;
-    write_monitor_timeout_raw(false, dc)
+    use super::power;
+    use windows_sys::core::GUID;
+
+    const VIDEO_SUBGROUP: GUID = GUID::from_u128(0x7516b95f_f776_4464_8c53_06167f40cc99);
+    const VIDEO_POWERDOWN: GUID = GUID::from_u128(0x3c0bc021_c8a8_4e07_a973_6b14cbcb2b7e);
+    power::write_pair(
+        &VIDEO_SUBGROUP,
+        &VIDEO_POWERDOWN,
+        ac.saturating_mul(60),
+        dc.saturating_mul(60),
+    )
+    .map_err(|_| "could not update monitor timeouts".to_owned())
 }
 
 #[cfg(windows)]
@@ -333,7 +392,12 @@ fn read_screen_saver_parameters() -> Result<(bool, u32), String> {
             .and_then(|value| value.parse::<u32>().ok())
             .unwrap_or(0);
     }
-    Ok((enabled, seconds / 60))
+    Ok((enabled, seconds))
+}
+
+#[cfg(windows)]
+fn read_screen_saver_timeout_seconds() -> Result<u32, String> {
+    Ok(read_screen_saver_parameters()?.1)
 }
 
 #[cfg(windows)]
@@ -385,6 +449,15 @@ fn screen_saver_path(screen_saver_type: u8) -> Option<String> {
 
 #[cfg(windows)]
 fn set_screen_saver_raw(enabled: bool, screen_saver_type: u8, minutes: u32) -> Result<(), String> {
+    set_screen_saver_raw_seconds(enabled, screen_saver_type, minutes.saturating_mul(60))
+}
+
+#[cfg(windows)]
+fn set_screen_saver_raw_seconds(
+    enabled: bool,
+    screen_saver_type: u8,
+    seconds: u32,
+) -> Result<(), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SPI_SETSCREENSAVEACTIVE, SPI_SETSCREENSAVETIMEOUT, SPIF_SENDWININICHANGE,
         SystemParametersInfoW,
@@ -399,7 +472,6 @@ fn set_screen_saver_raw(enabled: bool, screen_saver_type: u8, minutes: u32) -> R
         Some(path) => write_registry_string("Control Panel\\Desktop", "SCRNSAVE.EXE", &path)?,
         None => delete_registry_value("Control Panel\\Desktop", "SCRNSAVE.EXE")?,
     }
-    let seconds = minutes.saturating_mul(60);
     write_registry_string(
         "Control Panel\\Desktop",
         "ScreenSaveTimeOut",
@@ -429,10 +501,26 @@ fn set_screen_saver_raw(enabled: bool, screen_saver_type: u8, minutes: u32) -> R
     Ok(())
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
+    #[cfg(windows)]
     use super::screen_saver_type_from_path;
+    use super::timeout_seconds_to_minutes;
 
+    /// The readback guard compares stored seconds, so the minute view must not
+    /// round a stored value down and then claim Windows ignored the write.
+    #[test]
+    fn stored_seconds_round_up_to_whole_minutes() {
+        assert_eq!(timeout_seconds_to_minutes(0), 0);
+        assert_eq!(timeout_seconds_to_minutes(1), 1);
+        assert_eq!(timeout_seconds_to_minutes(59), 1);
+        assert_eq!(timeout_seconds_to_minutes(60), 1);
+        assert_eq!(timeout_seconds_to_minutes(61), 2);
+        assert_eq!(timeout_seconds_to_minutes(90), 2);
+        assert_eq!(timeout_seconds_to_minutes(600), 10);
+    }
+
+    #[cfg(windows)]
     #[test]
     fn maps_vendor_screen_saver_types() {
         assert_eq!(
