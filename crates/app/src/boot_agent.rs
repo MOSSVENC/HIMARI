@@ -23,7 +23,6 @@ impl Default for BootProfile {
     }
 }
 
-
 /// Power and fan writes only happen when explicitly enabled.
 ///
 /// The boot and resume paths used to reapply the saved profile unconditionally.
