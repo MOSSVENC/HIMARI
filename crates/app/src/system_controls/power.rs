@@ -23,10 +23,10 @@ impl ActivePowerScheme {
         self.0
     }
 
-    fn activate(&self) {
+    fn activate(&self) -> bool {
         // SAFETY: `self.0` is the non-null GUID allocation owned by this value
         // until Drop, and PowerSetActiveScheme only borrows it for the call.
-        let _ = unsafe { PowerSetActiveScheme(std::ptr::null_mut(), self.0) };
+        unsafe { PowerSetActiveScheme(std::ptr::null_mut(), self.0) == 0 }
     }
 }
 
@@ -104,7 +104,9 @@ fn write_one(subgroup: &GUID, setting: &GUID, value: u32, ac: bool) -> Result<()
     if status != 0 {
         return Err("could not update the active power scheme".to_owned());
     }
-    scheme.activate();
+    if !scheme.activate() {
+        return Err("the power scheme value was written but could not be activated".to_owned());
+    }
     Ok(())
 }
 
@@ -133,6 +135,8 @@ pub(super) fn write_both(subgroup: &GUID, setting: &GUID, value: u32) -> Result<
     if ac_status != 0 || dc_status != 0 {
         return Err("could not update the active power scheme".to_owned());
     }
-    scheme.activate();
+    if !scheme.activate() {
+        return Err("the power scheme values were written but could not be activated".to_owned());
+    }
     Ok(())
 }
