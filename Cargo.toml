@@ -11,7 +11,7 @@ rust-version = "1.92"
 
 [workspace.dependencies]
 slint-build = "=1.17.0"
-slint = { version = "=1.17.0", default-features = false, features = ["std", "backend-winit", "renderer-skia-vulkan", "renderer-winit-skia-vulkan", "compat-1-2", "raw-window-handle-06"] }
+slint = { version = "=1.17.0", default-features = false, features = ["std", "backend-winit", "renderer-skia-vulkan", "compat-1-2", "raw-window-handle-06"] }
 raw-window-handle = "0.6"
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
@@ -45,9 +45,6 @@ strip = "symbols"
 
 [profile.dev]
 opt-level = 1
-
-[profile.dev.package."*"]
-opt-level = 3
 
 [patch.crates-io]
 i-slint-renderer-skia = { path = "vendor/i-slint-renderer-skia" }

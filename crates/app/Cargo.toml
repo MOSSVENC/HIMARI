@@ -23,7 +23,6 @@ embed-resource = "3.0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true }
-skia-safe = { version = "=0.99.0", default-features = false, features = ["svg"] }
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     "Win32_Media_Audio",
