@@ -78,8 +78,8 @@ pub(crate) fn cycle() -> Result<Topology, String> {
 mod platform {
     use windows_sys::Win32::Devices::Display::{
         DISPLAYCONFIG_TOPOLOGY_CLONE, DISPLAYCONFIG_TOPOLOGY_EXTEND,
-        DISPLAYCONFIG_TOPOLOGY_EXTERNAL, DISPLAYCONFIG_TOPOLOGY_INTERNAL,
-        DISPLAYCONFIG_TOPOLOGY_ID, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig, SDC_APPLY,
+        DISPLAYCONFIG_TOPOLOGY_EXTERNAL, DISPLAYCONFIG_TOPOLOGY_ID,
+        DISPLAYCONFIG_TOPOLOGY_INTERNAL, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig, SDC_APPLY,
         SDC_TOPOLOGY_CLONE, SDC_TOPOLOGY_EXTEND, SDC_TOPOLOGY_EXTERNAL, SDC_TOPOLOGY_INTERNAL,
         SetDisplayConfig,
     };
@@ -102,10 +102,14 @@ mod platform {
         if status != ERROR_SUCCESS || paths == 0 {
             return None;
         }
-        let mut path_array =
-            vec![windows_sys::Win32::Devices::Display::DISPLAYCONFIG_PATH_INFO::default(); paths as usize];
-        let mut mode_array =
-            vec![windows_sys::Win32::Devices::Display::DISPLAYCONFIG_MODE_INFO::default(); modes as usize];
+        let mut path_array = vec![
+            windows_sys::Win32::Devices::Display::DISPLAYCONFIG_PATH_INFO::default();
+            paths as usize
+        ];
+        let mut mode_array = vec![
+            windows_sys::Win32::Devices::Display::DISPLAYCONFIG_MODE_INFO::default();
+            modes as usize
+        ];
         let mut topology: DISPLAYCONFIG_TOPOLOGY_ID = 0;
         // SAFETY: the arrays were sized by the call above, their lengths are
         // passed exactly, and `topology` is writable local storage.
@@ -140,7 +144,8 @@ mod platform {
         };
         // SAFETY: a topology request supplies no path or mode arrays, which the
         // API documents as valid, and the flags combine one topology with APPLY.
-        let status = unsafe { SetDisplayConfig(0, std::ptr::null(), 0, std::ptr::null(), flag | SDC_APPLY) };
+        let status =
+            unsafe { SetDisplayConfig(0, std::ptr::null(), 0, std::ptr::null(), flag | SDC_APPLY) };
         if status == ERROR_SUCCESS as i32 {
             Ok(topology)
         } else {

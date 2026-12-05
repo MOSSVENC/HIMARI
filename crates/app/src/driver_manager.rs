@@ -307,7 +307,8 @@ mod platform {
         // call runs only when the first reported success, and it happens after
         // every shell object created in between has been released.
         let result = unsafe {
-            let initialized = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
+            let initialized =
+                CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
             let result = launch_elevated_installer().and_then(|installer| {
                 wait_for_process(installer.handle).map_err(InstallLaunchError::Failed)
             });

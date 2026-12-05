@@ -81,7 +81,11 @@ pub(crate) fn execute(event: FnEvent) -> Result<Option<OsdView>, String> {
         FnEvent::DisplaySwitch => {
             let topology = crate::system_controls::cycle_display()?;
             let title = tr("Display").to_owned();
-            Ok(Some(OsdView::new(title, topology.label().to_owned(), Glyph::Screens)))
+            Ok(Some(OsdView::new(
+                title,
+                topology.label().to_owned(),
+                Glyph::Screens,
+            )))
         }
         FnEvent::AirplaneToggle => {
             let current = crate::system_controls::airplane_mode_enabled()?;

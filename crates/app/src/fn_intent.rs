@@ -121,21 +121,15 @@ pub(crate) fn state_view(event: FnEvent, fan: Option<(u32, u32)>) -> Option<OsdV
             tr("Fn + Backspace").to_owned(),
             Glyph::Keyboard,
         ),
-        FnEvent::ChargerControl(enabled) => OsdView::new(
-            tr("FlexiCharger").to_owned(),
-            on_off(enabled),
-            Glyph::Bolt,
-        ),
-        FnEvent::GpuTurbo(enabled) => OsdView::new(
-            tr("GPU Turbo").to_owned(),
-            on_off(enabled),
-            Glyph::Bolt,
-        ),
-        FnEvent::HallSensor(enabled) => OsdView::new(
-            tr("Hall sensor").to_owned(),
-            on_off(enabled),
-            Glyph::Window,
-        ),
+        FnEvent::ChargerControl(enabled) => {
+            OsdView::new(tr("FlexiCharger").to_owned(), on_off(enabled), Glyph::Bolt)
+        }
+        FnEvent::GpuTurbo(enabled) => {
+            OsdView::new(tr("GPU Turbo").to_owned(), on_off(enabled), Glyph::Bolt)
+        }
+        FnEvent::HallSensor(enabled) => {
+            OsdView::new(tr("Hall sensor").to_owned(), on_off(enabled), Glyph::Window)
+        }
         FnEvent::FlexiAccess(enabled) => OsdView::new(
             tr("FlexiKey access").to_owned(),
             on_off(enabled),
