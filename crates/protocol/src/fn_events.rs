@@ -251,7 +251,6 @@ mod tests {
         assert!(FnNotification::from_driver_payload(&[0_u8; 2]).is_err());
     }
 
-    #[test]
     /// The vendor dispatch has 86 non-default branches. 49 carry a key-level
     /// meaning and decode; the rest are internal notifications (N) or have no
     /// readable evidence (C). Pinning them here stops a later edit from mapping
@@ -275,6 +274,7 @@ mod tests {
         }
     }
 
+    #[test]
     fn captured_vendor_ids_decode_to_their_branches() {
         assert_eq!(
             notification(0x5d).event(),
